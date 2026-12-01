@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#F4F7F5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="BotaniQ">
+  <title>BotaniQ – Chytrý IoT monitoring rostlin</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icon.svg">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Toast notifikace -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- Horní lišta -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <span class="brand-led"></span>
+        </div>
+        <div>
+          <h1 class="brand-name">BotaniQ</h1>
+          <p class="brand-sub" id="hub-status-text">Hub online • MQTTS</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="icon-btn" id="btn-live-sim" title="Živá simulace senzorů" aria-label="Přepnout živou simulaci">
+          <span class="pulse-dot" id="live-dot"></span>
+          <span class="live-label">LIVE</span>
+        </button>
+        <button type="button" class="icon-btn add-btn" id="btn-open-add" title="Přidat rostlinu" aria-label="Přidat novou rostlinu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Výběr rostliny (uzly v domácnosti) -->
+    <nav class="plant-strip" id="plant-strip" aria-label="Výběr rostliny"></nav>
+
+    <!-- Hlavní obsah přepínaný spodní lištou -->
+    <main class="main-content">
+
+      <!-- SEKCE 1: PŘEHLED (vizuálně dle displeje telefonu ve vizualizaci) -->
+      <section class="view active" id="view-dashboard">
+        <div class="card hero-card">
+          <div class="hero-header">
+            <div>
+              <h2 class="plant-title" id="plant-name">Bazalka kuchyňská</h2>
+              <p class="plant-meta" id="plant-location">Parapet • Kuchyně • Node #01</p>
+            </div>
+            <span class="status-pill ok" id="plant-health-pill">Optimální</span>
+          </div>
+
+          <!-- Hlavní velký kruhový ukazatel (Vlhkost půdy) -->
+          <div class="primary-gauge-wrap">
+            <svg class="ring-svg ring-large" viewBox="0 0 180 180" aria-hidden="true">
+              <circle class="ring-track" cx="90" cy="90" r="74"></circle>
+              <circle class="ring-progress" id="ring-moisture" cx="90" cy="90" r="74"></circle>
+            </svg>
+            <div class="ring-center">
+              <span class="ring-caption">Vlhkost půdy</span>
+              <strong class="ring-value" id="val-moisture">64%</strong>
+              <span class="ring-range" id="val-moisture-target">Cíl 45–70 %</span>
+            </div>
+          </div>
+
+          <!-- Dva menší kruhové ukazatele pod hlavním (jako ve vizualizaci) -->
+          <div class="secondary-gauges">
+            <div class="mini-gauge-box">
+              <div class="mini-ring-wrap">
+                <svg class="ring-svg ring-small" viewBox="0 0 110 110" aria-hidden="true">
+                  <circle class="ring-track" cx="55" cy="55" r="44"></circle>
+                  <circle class="ring-progress" id="ring-temp" cx="55" cy="55" r="44"></circle>
+                </svg>
+                <div class="ring-center small">
+                  <strong class="mini-value" id="val-temp">22.4°C</strong>
+                </div>
+              </div>
+              <span class="mini-label">Teplota vzduchu</span>
+              <span class="mini-sub" id="val-humidity">Vlhkost 48 %</span>
+            </div>
+
+            <div class="mini-gauge-box">
+              <div class="mini-ring-wrap">
+                <svg class="ring-svg ring-small" viewBox="0 0 110 110" aria-hidden="true">
+                  <circle class="ring-track" cx="55" cy="55" r="44"></circle>
+                  <circle class="ring-progress" id="ring-light" cx="55" cy="55" r="44"></circle>
+                </svg>
+                <div class="ring-center small">
+                  <strong class="mini-value" id="val-light">1 240</strong>
+                  <span class="mini-unit">lx</span>
+                </div>
+              </div>
+              <span class="mini-label">Osvětlení</span>
+              <span class="mini-sub" id="val-light-state">Denní světlo OK</span>
+            </div>
+          </div>
+
+          <!-- Ukazatel nádržky vody (XKC-Y25-V) -->
+          <div class="tank-bar-box" id="tank-box">
+            <div class="tank-row">
+              <span class="tank-title">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+                </svg>
+                Zásobník vody (1,5 l)
+              </span>
+              <strong id="val-tank">78 %</strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="bar-tank" style="width: 78%;"></div>
+            </div>
+            <div class="tank-foot">
+              <span id="tank-sensor-text">Senzor XKC-Y25-V: Hladina v pořádku</span>
+              <span id="val-daily-dose">Dnes: 45 / 250 ml</span>
+            </div>
+          </div>
+
+          <!-- Průběh čerpadla (zobrazí se při zalévání) -->
+          <div class="pump-banner hidden" id="pump-banner">
+            <div class="pump-banner-top">
+              <span class="pump-spinner"></span>
+              <strong id="pump-status-label">Peristaltické čerpadlo běží…</strong>
+              <span id="pump-ml-live">0 / 45 ml</span>
+            </div>
+            <div class="progress-track light">
+              <div class="progress-fill active-pump" id="pump-progress-bar" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- Hlavní zelené akční tlačítko (odpovídá pruhu dole na displeji ve vizualizaci) -->
+          <div class="hero-actions">
+            <button type="button" class="btn-primary" id="btn-water-now">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+              </svg>
+              <span id="btn-water-text">Zalít nyní (45 ml)</span>
+            </button>
+
+            <button type="button" class="btn-secondary" id="btn-toggle-led">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+              </svg>
+              <span id="btn-led-text">LED: Vypnuto</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Karta přisvěcování a automatizace -->
+        <div class="card control-card">
+          <div class="card-head">
+            <h3>Chytré řízení a pojistky</h3>
+            <span class="weather-chip" id="weather-chip">☀️ 19 °C • Jasno</span>
+          </div>
+
+          <div class="control-row">
+            <div>
+              <div class="control-title">Automatická závlaha</div>
+              <div class="control-desc" id="auto-water-desc">Zalije 45 ml při poklesu pod 40 %</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="chk-auto-water" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="control-row">
+            <div>
+              <div class="control-title">Adaptivní LED přisvěcování</div>
+              <div class="control-desc">Zahrnuje senzor BH1750 a Open-Meteo</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="chk-auto-led" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="pwm-box">
+            <div class="pwm-head">
+              <span>Intenzita LED (PWM)</span>
+              <strong id="val-pwm">0 %</strong>
+            </div>
+            <input type="range" id="range-pwm" min="0" max="100" step="5" value="0">
+          </div>
+        </div>
+
+        <!-- Rychlý přehled posledních událostí -->
+        <div class="card">
+          <div class="card-head">
+            <h3>Poslední aktivita</h3>
+            <button type="button" class="text-btn" id="btn-refill-tank">Doplnit nádržku</button>
+          </div>
+          <ul class="log-list" id="dashboard-log"></ul>
+        </div>
+      </section>
+
+      <!-- SEKCE 2: GRAFY A HISTORIE (InfluxDB simulace) -->
+      <section class="view" id="view-charts">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Telemetrie (24 hodin)</h3>
+              <p class="card-sub">InfluxDB • Interval vzorkování 5 min</p>
+            </div>
+            <span class="badge-soft" id="chart-plant-badge">Bazalka</span>
+          </div>
+
+          <div class="segmented" role="tablist">
+            <button type="button" class="seg-btn active" data-metric="moisture">Vlhkost (%)</button>
+            <button type="button" class="seg-btn" data-metric="light">Světlo (lx)</button>
+            <button type="button" class="seg-btn" data-metric="temp">Teplota (°C)</button>
+          </div>
+
+          <div class="chart-wrap">
+            <svg id="telemetry-chart" class="chart-svg" viewBox="0 0 340 175" preserveAspectRatio="none"></svg>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-tile">
+              <span class="stat-label">Minimum</span>
+              <strong id="stat-min">42 %</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label">Průměr</span>
+              <strong id="stat-avg">58 %</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label">Maximum</span>
+              <strong id="stat-max">68 %</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Profil rostliny a prahy</h3>
+            <button type="button" class="text-btn" id="btn-save-thresholds">Uložit</button>
+          </div>
+          <div class="threshold-grid">
+            <label class="field">
+              <span>Spustit zálivku pod (%)</span>
+              <input type="number" id="input-min-moisture" min="15" max="75" value="40">
+            </label>
+            <label class="field">
+              <span>Dávka vody (ml)</span>
+              <input type="number" id="input-dose-ml" min="15" max="150" step="5" value="45">
+            </label>
+            <label class="field">
+              <span>Denní Fail-Safe limit (ml)</span>
+              <input type="number" id="input-daily-limit" min="100" max="600" step="25" value="250">
+            </label>
+            <label class="field">
+              <span>Práh LED světla (lx)</span>
+              <input type="number" id="input-min-lux" min="100" max="2000" step="50" value="450">
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEKCE 3: SYSTÉM A HARDWARE -->
+      <section class="view" id="view-system">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>IoT architektura</h3>
+              <p class="card-sub">Aktuální stav připojených zařízení</p>
+            </div>
+            <span class="status-pill ok">TLS 1.3</span>
+          </div>
+
+          <div class="arch-list">
+            <div class="arch-item">
+              <div class="arch-icon">Hub</div>
+              <div class="arch-info">
+                <strong>BotaniQ Hub • Raspberry Pi Zero 2 W</strong>
+                <span>Mosquitto MQTTS • FastAPI • InfluxDB • PostgreSQL</span>
+              </div>
+              <span class="dot-ok"></span>
+            </div>
+            <div class="arch-item">
+              <div class="arch-icon">MCU</div>
+              <div class="arch-info">
+                <strong id="sys-node-name">BotaniQ Node #01 • ESP32-WROOM-32</strong>
+                <span id="sys-node-meta">Wi-Fi RSSI -54 dBm • Firmware v1.4.2 (OTA)</span>
+              </div>
+              <span class="dot-ok"></span>
+            </div>
+            <div class="arch-item">
+              <div class="arch-icon">I²C</div>
+              <div class="arch-info">
+                <strong>Senzorová sběrnice &amp; ADC</strong>
+                <span>Kapacitní v2.0 • BH1750 • BME280 • XKC-Y25-V</span>
+              </div>
+              <span class="dot-ok"></span>
+            </div>
+            <div class="arch-item">
+              <div class="arch-icon">OUT</div>
+              <div class="arch-info">
+                <strong>Výkonové stupně (MOSFET AOD4184)</strong>
+                <span>Peristaltické čerpadlo 12V • Full-Spectrum LED 10W</span>
+              </div>
+              <span class="dot-ok"></span>
+            </div>
+          </div>
+
+          <div class="mqtt-console">
+            <div class="mqtt-head">
+              <span>Živý MQTT provoz</span>
+              <code id="mqtt-topic">botaniq/kuchyne_bazalka/telemetry</code>
+            </div>
+            <pre id="mqtt-payload">{}</pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Bezpečnostní pojistky</h3>
+          </div>
+          <ul class="safety-list">
+            <li><strong>Ochrana běhu naprázdno:</strong> Senzor XKC-Y25-V blokuje čerpadlo pod 10 % hladiny.</li>
+            <li><strong>Hardwarový limit přelití:</strong> Firmware odmítne překročit denní strop ml.</li>
+            <li><strong>Lokální autonomie:</strong> Základní zálivka běží na ESP32 i při výpadku internetu.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- SEKCE 4: DEMO SCÉNÁŘE (pro natáčení videa a obhajobu) -->
+      <section class="view" id="view-demo">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Demo režim pro prezentaci</h3>
+              <p class="card-sub">Kliknutím se přepne Přehled a po 1,5 s se spustí scénář</p>
+            </div>
+          </div>
+
+          <div class="demo-stack">
+            <button type="button" class="demo-btn" data-demo="dry-water">
+              <span class="demo-num">1</span>
+              <span class="demo-copy">
+                <strong>Pokles vlhkosti + Auto-zálivka</strong>
+                <small>Vlhkost klesne na 28 % → notifikace → sepne čerpadlo → doplní 45 ml</small>
+              </span>
+            </button>
+
+            <button type="button" class="demo-btn" data-demo="cloudy-led">
+              <span class="demo-num">2</span>
+              <span class="demo-copy">
+                <strong>Zataženo + Adaptivní LED světlo</strong>
+                <small>Osvětlení spadne na 190 lx → Open-Meteo zataženo → LED najede na 80 %</small>
+              </span>
+            </button>
+
+            <button type="button" class="demo-btn" data-demo="empty-tank">
+              <span class="demo-num">3</span>
+              <span class="demo-copy">
+                <strong>Prázdný zásobník (Fail-Safe)</strong>
+                <small>Hladina klesne pod 10 % → XKC-Y25-V zablokuje čerpadlo a varuje uživatele</small>
+              </span>
+            </button>
+
+            <button type="button" class="demo-btn subtle" data-demo="reset">
+              <span class="demo-num">↺</span>
+              <span class="demo-copy">
+                <strong>Obnovit výchozí optimální stav</strong>
+                <small>Vrátí všechny senzory, nádržku i limity na ukázkové hodnoty</small>
+              </span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Spodní navigace -->
+    <nav class="bottom-nav" aria-label="Hlavní navigace">
+      <button type="button" class="nav-btn active" data-view="dashboard">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22c4-4 7-7.5 7-12a7 7 0 1 0-14 0c0 4.5 3 8 7 12z"></path>
+          <circle cx="12" cy="10" r="2.5"></circle>
+        </svg>
+        <span>Přehled</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-view="charts">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 3v18h18"></path>
+          <path d="M7 14l4-4 3 3 5-6"></path>
+        </svg>
+        <span>Grafy</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-view="system">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="4" width="16" height="16" rx="3"></rect>
+          <rect x="9" y="9" width="6" height="6"></rect>
+          <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path>
+        </svg>
+        <span>Systém</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-view="demo">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 3 19 12 5 21 5 3"></polygon>
+        </svg>
+        <span>Demo</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal pro přidání nové rostliny / uzlu -->
+  <div class="modal-backdrop hidden" id="add-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="card-head">
+        <h3 id="modal-title">Přidat BotaniQ Node</h3>
+        <button type="button" class="text-btn" id="btn-close-modal">Zavřít</button>
+      </div>
+      <form id="add-plant-form" class="modal-form">
+        <label class="field">
+          <span>Název rostliny</span>
+          <input type="text" id="new-plant-name" placeholder="např. Máta peprná" required maxlength="32">
+        </label>
+        <label class="field">
+          <span>Umístění</span>
+          <input type="text" id="new-plant-loc" placeholder="např. Parapet • Obývák" required maxlength="32">
+        </label>
+        <label class="field">
+          <span>Typ profilu</span>
+          <select id="new-plant-preset">
+            <option value="herbs">Bylinky (vlhkost 45–70 %, 45 ml)</option>
+            <option value="tropical">Pokojovka / Monstera (vlhkost 40–65 %, 75 ml)</option>
+            <option value="succulent">Sukulent / Kaktus (vlhkost 20–40 %, 25 ml)</option>
+          </select>
+        </label>
+        <button type="submit" class="btn-primary">Spárovat přes BLE a přidat</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
